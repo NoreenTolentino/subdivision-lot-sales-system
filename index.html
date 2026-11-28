@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Subdivision Lot Sales System</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body data-view="map">
+  <header class="topbar">
+    <div class="brand"><span class="mark" aria-hidden="true"></span><div><strong>Subdivision Lot Sales System</strong><small id="project"></small></div></div>
+    <nav class="tabs" aria-label="Main">
+      <button data-nav="map" class="active">Lot map</button>
+      <button data-nav="accounts">Accounts</button>
+    </nav>
+    <button id="openSettings" class="ghost" type="button">Settings</button>
+  </header>
+
+  <main class="page">
+    <section class="kpis" aria-label="Summary">
+      <article class="kpi"><span>Contract sales</span><strong id="kSales"></strong><small id="kSalesNote"></small></article>
+      <article class="kpi"><span>Collected</span><strong id="kCollected"></strong><small id="kCollectedNote"></small></article>
+      <article class="kpi"><span>Receivables</span><strong id="kReceivable"></strong><small>Still to be collected</small></article>
+      <article class="kpi alert"><span>Overdue accounts</span><strong id="kOverdue"></strong><small id="kOverdueNote"></small></article>
+    </section>
+
+    <section id="view-map" class="view">
+      <div id="legend" class="legend"></div>
+      <div id="map" class="map"></div>
+    </section>
+
+    <section id="view-accounts" class="view">
+      <div class="toolbar">
+        <input id="search" type="search" placeholder="Search buyer or lot">
+        <select id="statusFilter" aria-label="Status">
+          <option value="all">All accounts</option>
+          <option value="installment">Current</option>
+          <option value="overdue">Overdue</option>
+          <option value="paid">Fully paid</option>
+        </select>
+        <button id="exportCsv" class="btn" type="button">Export CSV</button>
+      </div>
+      <div class="table-card"><table>
+        <thead><tr><th>Buyer</th><th>Lot</th><th class="num">Contract price</th><th>Paid</th><th class="num">Balance</th><th>Next due</th><th>Status</th><th></th></tr></thead>
+        <tbody id="accountRows"></tbody>
+      </table><p id="accountsEmpty" class="empty" hidden>No accounts match.</p></div>
+    </section>
+  </main>
+
+  <div id="scrim" class="scrim" hidden></div>
+  <dialog id="drawer" class="drawer"><div id="drawerBody"></div></dialog>
+
+  <dialog id="settingsDialog"><form id="settingsForm" method="dialog">
+    <h2>Settings</h2>
+    <label>Project name<input id="sProject" required maxlength="40"></label>
+    <div class="three">
+      <label>Default interest % per year<input id="sRate" type="number" min="0" max="40" step="0.5" required></label>
+      <label>Default down payment %<input id="sDown" type="number" min="0" max="90" step="1" required></label>
+      <label>Late penalty % per month<input id="sPenalty" type="number" min="0" max="10" step="0.5" required></label>
+    </div>
+    <div class="actions"><button type="button" class="btn" data-close>Cancel</button><button class="btn primary">Save settings</button></div>
+  </form></dialog>
+
+  <div id="toast" class="toast" role="status" hidden><span id="toastMessage"></span><button id="toastUndo" type="button">Undo</button></div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
