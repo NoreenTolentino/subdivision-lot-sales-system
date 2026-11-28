@@ -116,7 +116,6 @@ function createSeed() {
 
   return { settings: { project: 'Santa Elena Heights', rate: 12, down: 20, penalty: 2 }, lots, contracts };
 }
-
 export function loadData() {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
@@ -126,5 +125,4 @@ export function loadData() {
   }
   return createSeed();
 }
-
 export const saveData = (data) => localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
