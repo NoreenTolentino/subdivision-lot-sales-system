@@ -19,15 +19,3 @@ A sales and installment management system for subdivisions and memorial parks, b
 ## Run locally
 
 The app uses ES modules, so serve the folder with a static server such as the VS Code Live Server extension.
-
-## Project structure
-
-```
-subdivision-lot-sales-system/
-├── index.html
-├── css/style.css
-└── js/
-    ├── app.js
-    ├── render.js
-    └── store.js
-```
