@@ -2,11 +2,7 @@
 
 A sales and installment management system for subdivisions and memorial parks, built with HTML, CSS, and JavaScript. Manage the lot map, buyers, contracts, and monthly collections in one place.
 
-<<<<<<< HEAD
-**Live preview:** [https://your-username.github.io/subdivision-lot-sales-system/](https://your-username.github.io/subdivision-lot-sales-system/)
-=======
 **Live Site:** https://noreentolentino.github.io/subdivision-lot-sales-system/
->>>>>>> 86101d34bf0b3330c17cedbf750d1ef4768f2c00
 
 ## Features
 
@@ -26,5 +22,4 @@ A sales and installment management system for subdivisions and memorial parks, b
 - Data saved in the browser (localStorage)
 
 ## Run locally
-
 The app uses ES modules, so serve the folder with a static server such as the VS Code Live Server extension.
