@@ -308,8 +308,6 @@ function init() {
     const button = event.target.closest('[data-remind]');
     if (button) copyReminder(button.dataset.remind);
   });
-
   render();
 }
-
 init();
