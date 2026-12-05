@@ -91,7 +91,9 @@ function createSeed() {
     });
   });
 
+
   const people = ['Creeper', 'Villager', 'Enderman', 'Zombie', 'Skeleton', 'Herobrine', 'Blaze', 'Ghast', 'Piglin', 'Witch', 'Drowned', 'Pillager', 'Slime', 'Spider', 'Wither', 'Phantom', 'Warden', 'Iron Golem'];
+
   const specs = [
     ['A-01', 30, 24, 0, 30, 0], ['A-02', 14, 60, 0, 20, 12], ['A-03', 20, 36, 3, 20, 12], ['A-04', 8, 60, 0, 15, 12],
     ['A-05', 26, 24, 0, 25, 0], ['A-07', 11, 48, 1, 20, 10], ['B-01', 5, 60, 0, 20, 12], ['B-02', 18, 36, 5, 20, 12],
@@ -127,7 +129,6 @@ function createSeed() {
 
   return { settings: { project: "N's", rate: 12, down: 20, penalty: 2, nextOr: payments.length + 1 }, lots, contracts, agents, log };
 }
-
 export function loadData() {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
@@ -210,3 +211,4 @@ export function getAgentStats(data) {
     };
   });
 }
+
