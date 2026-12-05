@@ -1,4 +1,4 @@
-const STORAGE_KEY = 'lot-sales-v1';
+const STORAGE_KEY = 'lot-sales-v3';
 const DAY_MS = 24 * 60 * 60 * 1000;
 const BLOCKS = { A: 9500, B: 9000, C: 8500, D: 8000 };
 const AREAS = [120, 150, 150, 180, 120, 150, 200, 150, 180, 120];
@@ -51,6 +51,7 @@ export function getContractStats(contract, penaltyRate, now = Date.now()) {
     overdue,
     overdueAmount,
     penalty,
+    oldestOverdueDays: overdue.length ? Math.floor((now - overdue[0].dueAt) / DAY_MS) : 0,
     next: schedule.find((item) => !item.settled) ?? null,
     status: remaining <= 0 ? 'paid' : overdue.length ? 'overdue' : 'installment',
   };
@@ -90,7 +91,7 @@ function createSeed() {
     });
   });
 
-  const people = ['Maria Santos', 'Jose Ramirez', 'Liza Villanueva', 'Antonio Cruz', 'Grace Bautista', 'Ramon Dela Cruz', 'Elena Navarro', 'Carlos Mendoza', 'Rosalie Aquino', 'Eduardo Garcia', 'Teresa Pascual', 'Michael Tan', 'Angela Reyes', 'Ferdinand Lopez', 'Josefina Castro', 'Roberto Flores', 'Cynthia Ocampo', 'Danilo Soriano'];
+  const people = ['Creeper', 'Villager', 'Enderman', 'Zombie', 'Skeleton', 'Herobrine', 'Blaze', 'Ghast', 'Piglin', 'Witch', 'Drowned', 'Pillager', 'Slime', 'Spider', 'Wither', 'Phantom', 'Warden', 'Iron Golem'];
   const specs = [
     ['A-01', 30, 24, 0, 30, 0], ['A-02', 14, 60, 0, 20, 12], ['A-03', 20, 36, 3, 20, 12], ['A-04', 8, 60, 0, 15, 12],
     ['A-05', 26, 24, 0, 25, 0], ['A-07', 11, 48, 1, 20, 10], ['B-01', 5, 60, 0, 20, 12], ['B-02', 18, 36, 5, 20, 12],
@@ -111,16 +112,30 @@ function createSeed() {
   });
 
   ['A-06', 'B-04', 'C-05'].forEach((lotId, index) => {
-    lots.find((lot) => lot.id === lotId).reserved = { name: ['Nelia Fernandez', 'Arturo Salazar', 'Beth Domingo'][index], phone: '0920 555 0188', at: now - (index + 2) * DAY_MS };
+    lots.find((lot) => lot.id === lotId).reserved = { name: ['Evoker', 'Vindicator', 'Allay'][index], phone: '0920 555 0188', at: now - (index + 2) * DAY_MS };
   });
 
-  return { settings: { project: 'Santa Elena Heights', rate: 12, down: 20, penalty: 2 }, lots, contracts };
+  const agents = [{ id: uid(), name: 'Cartographer', rate: 5 }, { id: uid(), name: 'Librarian', rate: 4 }, { id: uid(), name: 'Fletcher', rate: 5 }];
+  contracts.forEach((contract, index) => { contract.agentId = agents[index % agents.length].id; });
+  const payments = contracts.flatMap((contract) => contract.payments).sort((a, b) => a.at - b.at);
+  payments.forEach((payment, index) => { payment.or = formatOr(index + 1); });
+  const log = [
+    { at: now - 2 * 3600000, message: 'Contract created for lot D-05' },
+    { at: now - 26 * 3600000, message: 'Lot B-04 reserved' },
+    { at: now - 50 * 3600000, message: 'Payment received for lot B-06' },
+  ];
+
+  return { settings: { project: "N's", rate: 12, down: 20, penalty: 2, nextOr: payments.length + 1 }, lots, contracts, agents, log };
 }
 
 export function loadData() {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
-    if (saved && saved.settings && Array.isArray(saved.lots)) return saved;
+    if (saved && saved.settings && Array.isArray(saved.lots) && Array.isArray(saved.agents) && Array.isArray(saved.contracts)) {
+      saved.log ??= [];
+      saved.settings.nextOr ??= 1;
+      return saved;
+    }
   } catch {
     return createSeed();
   }
@@ -128,3 +143,70 @@ export function loadData() {
 }
 
 export const saveData = (data) => localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+
+export const resetData = () => localStorage.removeItem(STORAGE_KEY);
+
+export const formatOr = (number) => `OR-${String(number).padStart(5, '0')}`;
+
+export function nextOr(data) {
+  const number = data.settings.nextOr;
+  data.settings.nextOr += 1;
+  return formatOr(number);
+}
+
+export function addLog(data, message) {
+  data.log.unshift({ at: Date.now(), message });
+  data.log = data.log.slice(0, 150);
+}
+
+export function compactPeso(amount) {
+  if (amount >= 1e6) return `\u20b1${(amount / 1e6).toFixed(1)}M`;
+  if (amount >= 1e3) return `\u20b1${Math.round(amount / 1e3)}K`;
+  return `\u20b1${amount}`;
+}
+
+export function getMonthlyCollections(data) {
+  const payments = data.contracts.flatMap((contract) => contract.payments);
+  return Array.from({ length: 6 }, (_, index) => {
+    const month = new Date();
+    month.setDate(1);
+    month.setMonth(month.getMonth() - (5 - index));
+    const total = sum(payments.filter((payment) => {
+      const date = new Date(payment.at);
+      return date.getMonth() === month.getMonth() && date.getFullYear() === month.getFullYear();
+    }), (payment) => payment.amount);
+    return { label: month.toLocaleDateString('en-PH', { month: 'short' }), total };
+  });
+}
+
+export function getAging(data) {
+  const late = data.contracts.map((contract) => getContractStats(contract, data.settings.penalty)).filter((stats) => stats.overdue.length);
+  return [[1, 30, '1 to 30 days'], [31, 60, '31 to 60 days'], [61, 90, '61 to 90 days'], [91, Infinity, 'Over 90 days']].map(([min, max, label]) => {
+    const inRange = late.filter((stats) => stats.oldestOverdueDays >= min && stats.oldestOverdueDays <= max);
+    return { label, count: inRange.length, amount: sum(inRange, (stats) => stats.overdueAmount + stats.penalty) };
+  });
+}
+
+export function getDueSoon(data) {
+  const limit = Date.now() + 14 * DAY_MS;
+  return data.contracts
+    .map((contract) => ({ contract, ...getContractStats(contract, data.settings.penalty) }))
+    .filter((item) => item.next && item.next.dueAt <= limit)
+    .sort((a, b) => a.next.dueAt - b.next.dueAt)
+    .slice(0, 8);
+}
+
+export function getAgentStats(data) {
+  return data.agents.map((agent) => {
+    const sold = data.contracts.filter((contract) => contract.agentId === agent.id);
+    const value = sum(sold, (contract) => contract.price);
+    const ready = sold.filter((contract) => sum(contract.payments, (payment) => payment.amount) >= contract.down);
+    return {
+      agent,
+      count: sold.length,
+      value,
+      earned: Math.round((value * agent.rate) / 100),
+      eligible: Math.round((sum(ready, (contract) => contract.price) * agent.rate) / 100),
+    };
+  });
+}

@@ -6,12 +6,15 @@
   <title>Subdivision Lot Sales System</title>
   <link rel="stylesheet" href="css/style.css">
 </head>
-<body data-view="map">
+<body data-view="dashboard">
   <header class="topbar">
     <div class="brand"><span class="mark" aria-hidden="true"></span><div><strong>Subdivision Lot Sales System</strong><small id="project"></small></div></div>
     <nav class="tabs" aria-label="Main">
-      <button data-nav="map" class="active">Lot map</button>
+      <button data-nav="dashboard" class="active">Dashboard</button>
+      <button data-nav="map">Lot map</button>
       <button data-nav="accounts">Accounts</button>
+      <button data-nav="agents">Agents</button>
+      <button data-nav="activity">Activity</button>
     </nav>
     <button id="openSettings" class="ghost" type="button">Settings</button>
   </header>
@@ -22,6 +25,14 @@
       <article class="kpi"><span>Collected</span><strong id="kCollected"></strong><small id="kCollectedNote"></small></article>
       <article class="kpi"><span>Receivables</span><strong id="kReceivable"></strong><small>Still to be collected</small></article>
       <article class="kpi alert"><span>Overdue accounts</span><strong id="kOverdue"></strong><small id="kOverdueNote"></small></article>
+    </section>
+
+    <section id="view-dashboard" class="view">
+      <div class="grid">
+        <article class="card"><h2>Collections, last 6 months</h2><div id="bars" class="bars"></div></article>
+        <article class="card"><h2>Overdue aging</h2><div id="aging" class="aging"></div></article>
+        <article class="card wide"><h2>Due in the next 14 days</h2><ul id="dueSoon" class="list"></ul></article>
+      </div>
     </section>
 
     <section id="view-map" class="view">
@@ -45,6 +56,18 @@
         <tbody id="accountRows"></tbody>
       </table><p id="accountsEmpty" class="empty" hidden>No accounts match.</p></div>
     </section>
+    <section id="view-agents" class="view">
+      <div class="toolbar"><button id="newAgent" class="btn primary" type="button">Add agent</button></div>
+      <div class="table-card"><table>
+        <thead><tr><th>Agent</th><th>Rate</th><th class="num">Sales</th><th class="num">Contract value</th><th class="num">Commission earned</th><th class="num">Eligible now</th><th></th></tr></thead>
+        <tbody id="agentRows"></tbody>
+      </table></div>
+      <p class="note">Eligible commission counts only contracts whose down payment is complete.</p>
+    </section>
+
+    <section id="view-activity" class="view">
+      <article class="card"><h2>Activity log</h2><ul id="activity" class="list"></ul></article>
+    </section>
   </main>
 
   <div id="scrim" class="scrim" hidden></div>
@@ -58,11 +81,32 @@
       <label>Default down payment %<input id="sDown" type="number" min="0" max="90" step="1" required></label>
       <label>Late penalty % per month<input id="sPenalty" type="number" min="0" max="10" step="0.5" required></label>
     </div>
+    <div class="backup">
+      <button id="backupBtn" class="btn" type="button">Download backup</button>
+      <label class="btn file">Restore backup<input id="restoreInput" type="file" accept="application/json" hidden></label>
+      <button id="resetBtn" class="btn" type="button">Reset to sample data</button>
+    </div>
     <div class="actions"><button type="button" class="btn" data-close>Cancel</button><button class="btn primary">Save settings</button></div>
   </form></dialog>
 
+  <dialog id="agentDialog"><form id="agentForm" method="dialog">
+    <h2 id="agentTitle">Add agent</h2><input type="hidden" id="agentId">
+    <label>Name<input id="agentName" required maxlength="40"></label>
+    <label>Commission %<input id="agentRate" type="number" min="0" max="20" step="0.5" required></label>
+    <div class="actions"><button type="button" class="btn" data-close>Cancel</button><button class="btn primary">Save</button></div>
+  </form></dialog>
+
+  <div id="printArea" class="print-area"></div>
+
   <div id="toast" class="toast" role="status" hidden><span id="toastMessage"></span><button id="toastUndo" type="button">Undo</button></div>
 
+  <div id="fileNotice" class="file-notice" hidden>
+    <strong>Open this project through a local web server.</strong>
+    <p>Double-clicking index.html blocks the app from loading its files. In VS Code, install the Live Server extension, right-click index.html, and choose Open with Live Server.</p>
+  </div>
+  <script>
+    if (location.protocol === 'file:') document.getElementById('fileNotice').hidden = false;
+  </script>
   <script type="module" src="js/app.js"></script>
 </body>
 </html>

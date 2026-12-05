@@ -4,12 +4,26 @@ import {
   formatPeso,
   getContractStats,
   getLotStatus,
+  addLog,
   loadData,
   monthlyPayment,
+  nextOr,
+  resetData,
   saveData,
   uid,
 } from './store.js';
-import { renderAccounts, renderDrawer, renderMap, renderSettings, renderSummary } from './render.js';
+import {
+  renderAccounts,
+  renderActivity,
+  renderAgents,
+  renderDashboard,
+  renderDrawer,
+  renderMap,
+  renderReceipt,
+  renderSettings,
+  renderStatement,
+  renderSummary,
+} from './render.js';
 
 const TOAST_MS = 6000;
 
@@ -24,6 +38,9 @@ const findLot = (id) => data.lots.find((lot) => lot.id === id);
 function render() {
   const summary = renderSummary(data);
   renderMap(data, summary, mapFilter);
+  renderDashboard(data);
+  renderAgents(data);
+  renderActivity(data);
   renderAccounts(data, { search: $('#search').value, status: $('#statusFilter').value });
   if (activeLot && $('#drawer').open) {
     $('#drawerBody').innerHTML = renderDrawer(data, activeLot);
@@ -33,6 +50,7 @@ function render() {
 
 function showToast(message, onUndo) {
   $('#toastMessage').textContent = message;
+  $('#toastUndo').hidden = !onUndo;
   $('#toastUndo').onclick = () => {
     $('#toast').hidden = true;
     onUndo();
@@ -45,6 +63,7 @@ function showToast(message, onUndo) {
 function mutate(change, message) {
   const snapshot = JSON.stringify(data);
   change();
+  addLog(data, message);
   saveData(data);
   render();
   showToast(message, () => {
@@ -93,13 +112,14 @@ function submitContract(event) {
     data.contracts.push({
       id: uid(),
       lotId: lot.id,
+      agentId: form.agentId.value,
       buyer,
       price: lot.price,
       down: Math.round((lot.price * Number(form.down.value)) / 100),
       months: Number(form.months.value),
       rate: Number(form.rate.value),
       startAt: Date.now(),
-      payments: [{ id: uid(), at: Date.now(), amount: Math.round((lot.price * Number(form.down.value)) / 100), note: 'Down payment' }],
+      payments: [{ id: uid(), at: Date.now(), amount: Math.round((lot.price * Number(form.down.value)) / 100), note: 'Down payment', or: nextOr(data) }],
     });
     lot.reserved = null;
   }, `Contract created for lot ${lot.id}`);
@@ -110,7 +130,7 @@ function submitPayment(event) {
   const contract = findContract(data, activeLot);
   const amount = Number(event.target.amount.value);
   const number = contract.payments.length;
-  mutate(() => contract.payments.push({ id: uid(), at: Date.now(), amount, note: `Payment ${number}` }), `${formatPeso(amount)} received`);
+  mutate(() => contract.payments.push({ id: uid(), at: Date.now(), amount, note: `Payment ${number}`, or: nextOr(data) }), `${formatPeso(amount)} received`);
 }
 
 function submitLot(event) {
@@ -130,9 +150,91 @@ function handleDrawerClick(event) {
   const lot = findLot(activeLot);
   const contract = findContract(data, activeLot);
 
+  if (button.dataset.act === 'print-statement') return printHtml(renderStatement(data, contract));
+  if (button.dataset.act === 'print-receipt') return printHtml(renderReceipt(data, contract, contract.payments.find((payment) => payment.id === button.dataset.id)));
   if (button.dataset.act === 'release') mutate(() => { lot.reserved = null; }, `Lot ${lot.id} released`);
   if (button.dataset.act === 'delete-payment') mutate(() => { contract.payments = contract.payments.filter((payment) => payment.id !== button.dataset.id); }, 'Payment deleted');
   if (button.dataset.act === 'cancel-contract') mutate(() => { data.contracts = data.contracts.filter((item) => item.id !== contract.id); }, `Contract for lot ${lot.id} cancelled`);
+}
+
+function printHtml(html) {
+  $('#printArea').innerHTML = html;
+  window.print();
+}
+
+function copyReminder(contractId) {
+  const contract = data.contracts.find((item) => item.id === contractId);
+  const stats = getContractStats(contract, data.settings.penalty);
+  const late = stats.overdue.length > 0;
+  const amount = formatPeso(late ? stats.overdueAmount + stats.penalty : stats.next.amount);
+  const due = new Date(stats.next.dueAt).toLocaleDateString('en-PH', { month: 'long', day: 'numeric' });
+  const text = late
+    ? `Good day, ${contract.buyer.name}. Your amortization for Lot ${contract.lotId} at ${data.settings.project} is overdue. Amount to settle: ${amount}. Thank you.`
+    : `Good day, ${contract.buyer.name}. This is a reminder that your amortization of ${amount} for Lot ${contract.lotId} at ${data.settings.project} is due on ${due}. Thank you.`;
+  const done = () => showToast('Reminder copied. Paste it in a text message.');
+  const failed = () => showToast('Could not copy automatically. Allow clipboard access and try again.');
+  if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, failed);
+  else failed();
+}
+
+function openAgentForm(agent = null) {
+  $('#agentTitle').textContent = agent ? 'Edit agent' : 'Add agent';
+  $('#agentId').value = agent?.id ?? '';
+  $('#agentName').value = agent?.name ?? '';
+  $('#agentRate').value = agent?.rate ?? 5;
+  $('#agentDialog').showModal();
+}
+
+function saveAgent(event) {
+  event.preventDefault();
+  const id = $('#agentId').value;
+  const values = { name: $('#agentName').value.trim(), rate: num('#agentRate') };
+  mutate(() => {
+    if (id) Object.assign(data.agents.find((agent) => agent.id === id), values);
+    else data.agents.push({ id: uid(), ...values });
+  }, id ? 'Agent updated' : 'Agent added');
+  $('#agentDialog').close();
+}
+
+function handleAgentClick(event) {
+  const button = event.target.closest('button[data-act]');
+  if (!button) return;
+  const agent = data.agents.find((item) => item.id === button.dataset.id);
+  if (button.dataset.act === 'edit-agent') openAgentForm(agent);
+  if (button.dataset.act === 'delete-agent') {
+    mutate(() => {
+      data.agents = data.agents.filter((item) => item.id !== agent.id);
+      data.contracts.forEach((contract) => { if (contract.agentId === agent.id) contract.agentId = ''; });
+    }, `Agent ${agent.name} removed`);
+  }
+}
+
+function resetToSample() {
+  if (!confirm('Replace all current data with the sample data?')) return;
+  resetData();
+  location.reload();
+}
+
+function downloadBackup() {
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+  link.download = 'lot-sales-backup.json';
+  link.click();
+  URL.revokeObjectURL(link.href);
+}
+
+function restoreBackup(event) {
+  const [file] = event.target.files;
+  if (!file) return;
+  file.text().then((text) => {
+    const restored = JSON.parse(text);
+    if (!restored.settings || !Array.isArray(restored.lots) || !Array.isArray(restored.contracts) || !Array.isArray(restored.agents)) throw new Error('invalid');
+    restored.log ??= [];
+    restored.settings.nextOr ??= 1;
+    mutate(() => { data = restored; }, 'Backup restored');
+    $('#settingsDialog').close();
+  }).catch(() => showToast('That file is not a valid backup.'));
+  event.target.value = '';
 }
 
 function saveSettings(event) {
@@ -196,6 +298,16 @@ function init() {
   $('#exportCsv').addEventListener('click', exportCsv);
   $('#openSettings').addEventListener('click', () => { renderSettings(data.settings); $('#settingsDialog').showModal(); });
   $('#settingsForm').addEventListener('submit', saveSettings);
+  $('#backupBtn').addEventListener('click', downloadBackup);
+  $('#resetBtn').addEventListener('click', resetToSample);
+  $('#restoreInput').addEventListener('change', restoreBackup);
+  $('#newAgent').addEventListener('click', () => openAgentForm());
+  $('#agentForm').addEventListener('submit', saveAgent);
+  $('#agentRows').addEventListener('click', handleAgentClick);
+  $('#dueSoon').addEventListener('click', (event) => {
+    const button = event.target.closest('[data-remind]');
+    if (button) copyReminder(button.dataset.remind);
+  });
 
   render();
 }
